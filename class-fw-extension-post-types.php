@@ -6,12 +6,14 @@
  * Post Types extension.
  *
  * A no-code custom post type + taxonomy creator. The admin page
- * (Unyson+ -> Post Types) has three tabs:
+ * (Unyson+ -> Post Types) has four tabs:
  *
  *   - Post Types  Two `addable-popup` lists — post types and taxonomies — plus a
  *                 live overview of what is registered and how much content each
  *                 one holds.
  *   - Blueprints  One-click content-type packs (post type + taxonomies + fields).
+ *   - Ordering    Drag-and-drop ordering, switched on per post type (any type,
+ *                 including ones a theme or plugin registers).
  *   - Tools       JSON export / import (including CPT UI imports), PHP code
  *                 export, and the post-type key rename migration.
  *
@@ -29,6 +31,7 @@
  *   FW_Post_Types_Porter      import / export / PHP code / key rename
  *   FW_Post_Types_Admin_Page  the screen and its POST actions
  *   FW_Post_Types_Dashicons   the Dashicons set for the menu-icon picker
+ *   FW_Post_Types_Ordering    drag-and-drop ordering for any post type
  */
 class FW_Extension_Post_Types extends FW_Extension {
 
@@ -62,11 +65,15 @@ class FW_Extension_Post_Types extends FW_Extension {
 		require_once $dir . 'ai-abilities.php';
 		require_once $dir . 'class-fw-post-types-admin-page.php';
 		require_once $dir . 'class-fw-post-types-downloads.php';
+		require_once $dir . 'class-fw-post-types-ordering.php';
 
 		$this->registrar = new FW_Post_Types_Registrar( $this );
 
 		// Downloads blueprint: the download box, the email gate and the file endpoint.
 		new FW_Post_Types_Downloads();
+
+		// Drag-and-drop ordering (any post type with an admin screen).
+		new FW_Post_Types_Ordering();
 
 		// Register stored post types + taxonomies on both front-end and admin.
 		add_action( 'init', array( $this->registrar, 'register_all' ), 20 );

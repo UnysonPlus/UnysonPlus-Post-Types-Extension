@@ -131,6 +131,10 @@ class FW_Post_Types_Admin_Page {
 				$this->handle_rename();
 				break;
 
+			case 'ordering':
+				$this->handle_ordering();
+				break;
+
 			case 'save':
 			default:
 				$this->handle_save();
@@ -138,6 +142,16 @@ class FW_Post_Types_Admin_Page {
 		}
 
 		$this->redirect( isset( $_POST['fw_pt_tab'] ) ? sanitize_key( $_POST['fw_pt_tab'] ) : 'types' );
+	}
+
+	/**
+	 * Save the drag-and-drop ordering switches.
+	 */
+	private function handle_ordering() {
+		$types = isset( $_POST['fw_pt_ordering'] ) ? (array) wp_unslash( $_POST['fw_pt_ordering'] ) : array();
+		FW_Post_Types_Ordering::save( array_map( 'sanitize_key', $types ) );
+
+		$this->set_notices( array( array( 'level' => 'success', 'text' => __( 'Ordering settings saved. Open a post type’s list in the admin and drag its rows to set the order.', 'fw' ) ) ) );
 	}
 
 	/**
@@ -547,6 +561,7 @@ class FW_Post_Types_Admin_Page {
 		$tabs = array(
 			'types'      => __( 'Post Types', 'fw' ),
 			'blueprints' => __( 'Blueprints', 'fw' ),
+			'ordering'   => __( 'Ordering', 'fw' ),
 			'tools'      => __( 'Tools', 'fw' ),
 		);
 
@@ -579,9 +594,87 @@ class FW_Post_Types_Admin_Page {
 				<?php $this->render_blueprints_tab(); ?>
 			</div>
 
+			<div class="fw-pt-panel<?php echo $active === 'ordering' ? ' is-active' : ''; ?>" data-panel="ordering">
+				<?php $this->render_ordering_tab(); ?>
+			</div>
+
 			<div class="fw-pt-panel<?php echo $active === 'tools' ? ' is-active' : ''; ?>" data-panel="tools">
 				<?php $this->render_tools_tab(); ?>
 			</div>
+		</div>
+		<?php
+	}
+
+	/* --------------------------------------------------------------- Ordering */
+
+	private function render_ordering_tab() {
+		$own = array();
+		foreach ( $this->ext->get_definitions() as $def ) {
+			if ( is_array( $def ) ) {
+				$k = FW_Post_Types_Registrar::clean_slug( isset( $def['slug'] ) ? $def['slug'] : '', 20 );
+				if ( $k !== '' ) {
+					$own[] = $k;
+				}
+			}
+		}
+		$groups  = FW_Post_Types_Ordering::candidates( $own );
+		$enabled = FW_Post_Types_Ordering::enabled();
+		$titles  = array(
+			'own'   => __( 'Your post types', 'fw' ),
+			'other' => __( 'Other post types (from WordPress, the theme or plugins)', 'fw' ),
+		);
+		?>
+		<div class="metabox-holder fw-pt-ordering">
+			<form method="post" action="">
+				<?php wp_nonce_field( FW_Extension_Post_Types::NONCE ); ?>
+				<input type="hidden" name="fw_pt_action" value="ordering">
+				<input type="hidden" name="fw_pt_tab" value="ordering">
+				<div class="postbox">
+					<div class="postbox-header"><h2 class="hndle"><?php esc_html_e( 'Drag-and-drop ordering', 'fw' ); ?></h2></div>
+					<div class="inside">
+						<p class="description">
+							<?php esc_html_e( 'Switch it on for a post type, then open its list in the admin (for example Reviews > All Reviews) and drag the rows into the order you want. The order saves as you drop and is used by that type’s archive and by any list or shortcode left on its default order or set to the manual order. Lists that ask for another order, such as by date or by rating, keep it.', 'fw' ); ?>
+						</p>
+						<p class="description">
+							<?php esc_html_e( 'When you switch a type on for the first time, its items are numbered in their current date order (newest first), so nothing moves until you drag it.', 'fw' ); ?>
+						</p>
+						<?php foreach ( $groups as $gk => $types ) : ?>
+							<?php if ( empty( $types ) ) { continue; } ?>
+							<h3><?php echo esc_html( $titles[ $gk ] ); ?></h3>
+							<table class="widefat striped fw-pt-ordering-table">
+								<thead><tr>
+									<th class="check-column"><span class="screen-reader-text"><?php esc_html_e( 'On', 'fw' ); ?></span></th>
+									<th><?php esc_html_e( 'Post type', 'fw' ); ?></th>
+									<th><?php esc_html_e( 'Key', 'fw' ); ?></th>
+									<th><?php esc_html_e( 'Items', 'fw' ); ?></th>
+									<th></th>
+								</tr></thead>
+								<tbody>
+								<?php foreach ( $types as $key => $obj ) :
+									$on    = in_array( $key, $enabled, true );
+									$count = 0;
+									foreach ( (array) wp_count_posts( $key ) as $st => $n ) {
+										if ( ! in_array( $st, array( 'trash', 'auto-draft', 'inherit' ), true ) ) {
+											$count += (int) $n;
+										}
+									}
+									$list = admin_url( 'post' === $key ? 'edit.php' : 'edit.php?post_type=' . $key );
+									?>
+									<tr>
+										<th class="check-column"><input type="checkbox" id="fw-pt-ord-<?php echo esc_attr( $key ); ?>" name="fw_pt_ordering[]" value="<?php echo esc_attr( $key ); ?>" <?php checked( $on ); ?>></th>
+										<td><label for="fw-pt-ord-<?php echo esc_attr( $key ); ?>"><strong><?php echo esc_html( $obj->labels->name ); ?></strong></label></td>
+										<td><code><?php echo esc_html( $key ); ?></code></td>
+										<td><?php echo (int) $count; ?></td>
+										<td><?php if ( $on ) : ?><a href="<?php echo esc_url( $list ); ?>"><?php esc_html_e( 'Reorder items', 'fw' ); ?> &rarr;</a><?php endif; ?></td>
+									</tr>
+								<?php endforeach; ?>
+								</tbody>
+							</table>
+						<?php endforeach; ?>
+						<p><button type="submit" class="button button-primary"><?php esc_html_e( 'Save ordering settings', 'fw' ); ?></button></p>
+					</div>
+				</div>
+			</form>
 		</div>
 		<?php
 	}

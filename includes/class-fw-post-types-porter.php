@@ -60,6 +60,8 @@ class FW_Post_Types_Porter {
 			'_version'   => 1,
 			'post_types' => array_values( $ext->get_definitions() ),
 			'taxonomies' => array_values( $ext->get_taxonomy_definitions() ),
+			// Post types that use drag-and-drop ordering (any type, not only ours).
+			'ordering'   => FW_Post_Types_Ordering::enabled(),
 		);
 	}
 
@@ -108,7 +110,16 @@ class FW_Post_Types_Porter {
 			return $fail( __( 'The JSON parsed, but it does not look like a post type export. Expected an Unyson+ export or a CPT UI export.', 'fw' ) );
 		}
 
+		// Drag-and-drop ordering switches travel with an Unyson+ export.
+		$ordering = ( isset( $data['ordering'] ) && is_array( $data['ordering'] ) ) ? array_map( 'sanitize_key', $data['ordering'] ) : null;
+		if ( null !== $ordering ) {
+			FW_Post_Types_Ordering::save( $replace ? $ordering : array_merge( FW_Post_Types_Ordering::enabled(), $ordering ) );
+		}
+
 		if ( empty( $parsed['post_types'] ) && empty( $parsed['taxonomies'] ) ) {
+			if ( null !== $ordering ) {
+				return array( 'ok' => true, 'message' => __( 'Import finished: the ordering settings were applied.', 'fw' ), 'added' => array(), 'skipped' => array() );
+			}
 			return $fail( __( 'The file contained no post types or taxonomies.', 'fw' ) );
 		}
 
